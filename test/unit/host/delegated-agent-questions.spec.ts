@@ -280,7 +280,7 @@ describe('delegated agent question relay', () => {
 })
 
 describe('delegated agent question tool', () => {
-  it('registers the narrow answer tool only while the calling root owns a pending request', async () => {
+  it('registers one answer tool that stays callable and accepts exactly the pending request', async () => {
     const f = fixture()
     const registrations: {
       definition: ToolDefinition
@@ -297,15 +297,20 @@ describe('delegated agent question tool', () => {
     expect(relay).toBeInstanceOf(DelegatedAgentQuestions)
     const registered = registrations.find((row) => row.definition.name === DELEGATED_QUESTION_TOOL)
     expect(registered).toBeDefined()
-    const when = registered!.when!
-    expect(await when({ agent: f.root })).toBe(false)
+    // The catalog entry must exist before a question arrives, so an orchestrator
+    // can call it from the request that was already in flight.
+    expect(registered!.when).toBeUndefined()
+    await expect(
+      registered!.definition.execute({ request_id: 'missing', answers: [{ id: 'q0', selected: ['B'] }] }, {
+        agent: f.root,
+        signal: new AbortController().signal,
+      } as never),
+    ).rejects.toThrow(/No OpenCode question is waiting/)
     const pending = relay.presenter({ getAgent: () => f.child, native: f.native }).ask({
       agent: f.child,
       questions: [question],
     })
     await waitFor(() => relay.pendingIds(f.root).length === 1, 'pending request')
-    expect(await when({ agent: f.root })).toBe(true)
-    expect(await when({ agent: f.child })).toBe(false)
     const id = relay.pendingIds(f.root)[0]!
     const value = await registered!.definition.execute({ request_id: id, answers: [{ id: 'q0', selected: ['B'] }] }, {
       agent: f.root,
@@ -313,6 +318,6 @@ describe('delegated agent question tool', () => {
     } as never)
     expect(value).toEqual({ status: 'accepted', request_id: id })
     await expect(pending).resolves.toMatchObject({ answers: [{ id: 'q0', selected: ['B'] }] })
-    expect(await when({ agent: f.root })).toBe(false)
+    expect(relay.hasPendingFor(f.root)).toBe(false)
   })
 })

@@ -4,6 +4,16 @@
 
 Find installation commands, release dates, and package checksums on [GitHub Releases](https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter/releases).
 
+## 0.2.2-rc.5.8
+
+### 中文
+
+- 专用作答工具现在始终出现在原生工具目录中，而不是仅在存在待处理提问时按条件出现。这样编排会话可以在提问到达时所在的那一轮里直接按 ID 作答；没有待处理提问时调用会明确失败且不产生副作用。
+
+### English
+
+- The narrow answer tool now stays in the native tool catalog instead of appearing only while a question is pending. An orchestrator can answer by ID in the turn where the question arrives; a call without a pending request fails explicitly and changes nothing.
+
 ## 0.2.2-rc.5.7
 
 ### 中文

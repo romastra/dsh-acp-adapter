@@ -345,9 +345,11 @@ export class DelegatedAgentQuestions {
 }
 
 /**
- * Install one Host-owned relay and the narrow answer tool. The tool is visible
- * only to a live orchestrator that currently owns a pending question, so
- * unrelated sessions and ACP tool catalogs keep their existing surface.
+ * Install one Host-owned relay and the narrow answer tool. The tool stays in the
+ * native catalog for every session: an orchestrator must be able to call it from
+ * its first request, because a question can arrive while a turn is already
+ * running and a conditionally registered tool is not reliably callable then.
+ * Calls without a pending request for the caller fail without side effects.
  */
 export function installDelegatedAgentQuestions(
   ctx: Context,
@@ -358,7 +360,7 @@ export function installDelegatedAgentQuestions(
     const tool = defineTool({
       name: DELEGATED_QUESTION_TOOL,
       description:
-        'Answer a pending question that a managed OpenCode subagent asked through DSH. Call it only with the opaque request ID delivered in that question message, and use the exact option labels that message presented. A normal chat message to the subagent does not resolve the waiting request.',
+        'Answer a pending question that a managed OpenCode subagent asked through DSH. Call it only with the opaque request ID delivered in that question message, and use the exact option labels that message presented. A normal chat message to the subagent does not resolve the waiting request. Without a pending request for this session it fails and changes nothing, so ignore it otherwise.',
       parameters: {
         request_id: {
           type: 'string',
@@ -397,11 +399,13 @@ export function installDelegatedAgentQuestions(
       },
       async execute(args, exec) {
         const input = args as { request_id: string; answers: readonly DelegatedAnswerInput[] }
+        if (!relay.hasPendingFor(exec.agent))
+          throw new Error(`No OpenCode question is waiting for an answer; ${DELEGATED_QUESTION_TOOL} changed nothing.`)
         relay.answer(exec.agent, input.request_id, input.answers)
         return { status: 'accepted', request_id: input.request_id }
       },
     })
-    scope.tools.register(tool, { when: ({ agent }) => relay.hasPendingFor(agent) })
+    scope.tools.register(tool)
   })
   ctx.effect(() => async () => relay.close(), 'dsh-acp: close delegated agent question relay')
   return relay
