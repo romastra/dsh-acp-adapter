@@ -24,6 +24,7 @@ import { createAcpLogger } from '../../domain/observability/logging.ts'
 import { installExternalAgentContext } from './external-agent-context.ts'
 import { externalAgentApproval } from './external-agent-approval.ts'
 import { externalAgentPermissionQuestions } from './external-agent-questions.ts'
+import { installDelegatedAgentQuestions } from './delegated-agent-questions.ts'
 import { AcpProfileAdapter } from './profile-adapter.ts'
 import { installWorkingDirectoryGuard } from './working-directory-guard.ts'
 import { installAcpForkTools } from './fork-tools.ts'
@@ -375,6 +376,9 @@ export async function installInstalledProfileRegistry(
   } catch {
     attachments = undefined
   }
+  // One Host-owned relay owns every pending managed-child question and the
+  // narrow answer tool; each session binding only supplies its live caller.
+  const delegatedQuestions = installDelegatedAgentQuestions(ctx, { log: log.info })
   // Resolve these host-owned services lazily. The provider composition can be
   // mounted before userQuestions/agents, and a live Agent must be looked up for
   // every interactive request so DSH remains the lifecycle and audit owner.
@@ -427,6 +431,10 @@ export async function installInstalledProfileRegistry(
               userQuestions,
               locale,
             ),
+            delegatedQuestions: delegatedQuestions.presenter({
+              getAgent: () => agents?.get(dshSessionId),
+              native: userQuestions,
+            }),
           }),
       ...(approval === undefined
         ? {}

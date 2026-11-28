@@ -66,7 +66,12 @@ export function followAcpQuestionLimitations(
   // api-session/error is a string channel. Recognize only the exact terminal
   // marker emitted by our Host callback; generic Agent errors stay native.
   const auditFailure = ' (ACP_PERMISSION_AUDIT_UNAVAILABLE)'
-  const suffixes = [' (ACP_DELEGATED_QUESTION_UNAVAILABLE)', ' (ACP_PERMISSION_POLICY_UNAVAILABLE)', auditFailure]
+  const suffixes = [
+    ' (ACP_DELEGATED_QUESTION_UNAVAILABLE)',
+    ' (ACP_DELEGATED_QUESTION_PARENT_UNAVAILABLE)',
+    ' (ACP_PERMISSION_POLICY_UNAVAILABLE)',
+    auditFailure,
+  ]
   return subscribe((sessionId, error) => {
     const suffix = suffixes.find((value) => error.endsWith(value))
     if (sessionId === '' || suffix === undefined) return

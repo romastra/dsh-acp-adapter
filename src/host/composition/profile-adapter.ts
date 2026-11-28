@@ -459,6 +459,8 @@ export function qwenTaskFollowupInput(
 export interface AcpNativeQuestionBinding {
   readonly userQuestions?: AcpNativeUserQuestionService
   readonly permissionQuestions?: import('../../domain/policy/elicitation.ts').AcpPermissionQuestionService
+  /** Verified OpenCode question routing for a managed child; falls back to native elsewhere. */
+  readonly delegatedQuestions?: AcpNativeUserQuestionService
   readonly approval?: AcpNativeApprovalService
   readonly getAgent: () => unknown
   readonly locale?: string
@@ -5222,6 +5224,7 @@ export class AcpProfileAdapter extends LlmAdapter {
           ...(isOpenCodeQuestion(agentTool?.agentName, params, agentTool?.toolCall) ? { openCodeQuestion: true } : {}),
           userQuestions: binding.userQuestions,
           ...(binding.permissionQuestions === undefined ? {} : { permissionQuestions: binding.permissionQuestions }),
+          ...(binding.delegatedQuestions === undefined ? {} : { delegatedQuestions: binding.delegatedQuestions }),
           getAgent: binding.getAgent,
           ...(binding.onUnavailable === undefined ? {} : { onUnavailable: binding.onUnavailable }),
           ...(binding.locale === undefined ? {} : { locale: binding.locale }),

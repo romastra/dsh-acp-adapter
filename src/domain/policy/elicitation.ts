@@ -381,7 +381,10 @@ export interface AcpPermissionQuestionService {
 /** A host interaction limitation, distinct from a user's rejection or cancellation. */
 export interface AcpNativeQuestionUnavailable {
   readonly code:
-    'ACP_DELEGATED_QUESTION_UNAVAILABLE' | 'ACP_PERMISSION_POLICY_UNAVAILABLE' | 'ACP_PERMISSION_AUDIT_UNAVAILABLE'
+    | 'ACP_DELEGATED_QUESTION_UNAVAILABLE'
+    | 'ACP_DELEGATED_QUESTION_PARENT_UNAVAILABLE'
+    | 'ACP_PERMISSION_POLICY_UNAVAILABLE'
+    | 'ACP_PERMISSION_AUDIT_UNAVAILABLE'
   readonly message: string
 }
 
@@ -391,6 +394,12 @@ export interface AcpNativeElicitationDeps {
   readonly openCodeQuestion?: true
   /** Available only for verified external permission forms, never arbitrary questions. */
   readonly permissionQuestions?: AcpPermissionQuestionService
+  /**
+   * Verified OpenCode question presenter. It routes a managed child's question
+   * to the orchestrator and otherwise delegates to the native service, so root
+   * sessions and other Agents keep the original behavior.
+   */
+  readonly delegatedQuestions?: AcpNativeUserQuestionService
   readonly getAgent: () => unknown
   readonly locale?: string
   /** Supplied only by the live host bridge after exact request/call correlation. */
@@ -509,7 +518,15 @@ export function createAcpNativeElicitationHandler(
         scope.options.length > 0 &&
         // Keep the established singleton once carrier and its batch action.
         !(scope.options.length === 1 && scope.options[0]?.value === 'once')
-      const presenter = permissionScope ? (deps.permissionQuestions ?? deps.userQuestions) : deps.userQuestions
+      // A verified OpenCode question may come from a managed child, whose
+      // native question is intentionally unavailable. Route exactly that
+      // recognized question through the orchestrator relay; everything else
+      // keeps the native service and its caller restrictions.
+      const presenter = permissionScope
+        ? (deps.permissionQuestions ?? deps.userQuestions)
+        : deps.openCodeQuestion === true && deps.delegatedQuestions !== undefined
+          ? deps.delegatedQuestions
+          : deps.userQuestions
       const answer = await presenter.ask({ questions, agent, ...(signal === undefined ? {} : { signal }) })
       if (signal?.aborted) return { action: 'cancel' }
       const values: { name: string; value: string | number | boolean | readonly string[] }[] = []
@@ -583,6 +600,17 @@ export function createAcpNativeElicitationHandler(
             return allowed && !signal?.aborted ? { action: 'accept', content: once } : { action: 'cancel' }
           } catch {
             return { action: 'cancel' }
+          }
+        }
+        if (code === 'ACP_DELEGATED_QUESTION_PARENT_UNAVAILABLE' && !signal?.aborted) {
+          const copy = permissionCopy(deps.locale)
+          try {
+            await deps.onUnavailable?.({
+              code: 'ACP_DELEGATED_QUESTION_PARENT_UNAVAILABLE',
+              message: copy.delegatedQuestionParentUnavailable,
+            })
+          } catch (reportError: unknown) {
+            deps.log?.(`dsh-acp unavailable question reporting failed: ${String(reportError)}`)
           }
         }
         if (code === 'DELEGATED_CALLER' && !signal?.aborted) {

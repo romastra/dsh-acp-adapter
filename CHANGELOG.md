@@ -4,6 +4,18 @@
 
 Find installation commands, release dates, and package checksums on [GitHub Releases](https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter/releases).
 
+## 0.2.2-rc.5.7
+
+### 中文
+
+- 受管子会话中的 OpenCode 提问现在可以完成：识别到的 OpenCode `question` 会作为子 Agent 消息送达主编排会话，并带有不透明请求 ID 与原始选项。编排会话可直接用专用工具按 ID 作答，或先向所有者提问再作答；答案只接受一次，并回填原始 ACP 调用，OpenCode 继续同一轮执行。
+- 其他 Agent 的普通澄清、自由文本和权限请求保持原有的原生调用者限制；ACP 权限仍走原生审批与代呈路径。
+
+### English
+
+- Questions from a managed OpenCode child now complete their round trip: a recognized OpenCode `question` is delivered to the main orchestrator session as a subagent message with an opaque request ID and the original options. The orchestrator can answer by ID with one narrow tool, or ask the owner first and then answer; the answer is accepted exactly once, fills the original ACP call, and OpenCode continues the same turn.
+- Ordinary clarification, free text and permission requests from other Agents keep the native caller restriction. ACP permissions still use the native approval and delegated-presentation path.
+
 ## 0.2.2-rc.5.6
 
 ### 中文
