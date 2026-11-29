@@ -251,6 +251,7 @@ function createNativeProfileProbe(
   subprocess: SubprocessSeamResolution,
   config: AcpStubAgentConfig,
   log?: (message: string, fields?: AcpLogFields) => void,
+  onCatalogChanged?: (provider: string) => void,
 ): AcpStubAdapter {
   return new AcpStubAdapter({
     agents: () => new Map([[`acp-${profileId}`, config]]),
@@ -261,6 +262,7 @@ function createNativeProfileProbe(
           onProcessWarn: (provider: string, message: string) =>
             log(message, { acpProvider: provider, operation: 'probe-process', result: 'warning' }),
         }),
+    ...(onCatalogChanged === undefined ? {} : { onCatalogChanged }),
     prepareProbe: async ({ config: probeConfig, argv }) => {
       const env = await acpLaunchEnvironment({ config: probeConfig })
       const plan = buildAcpSpawnPlan({
@@ -472,6 +474,8 @@ export class AcpProfileAdapter extends LlmAdapter {
   private approvalReview: ApprovalReviewScope | undefined
   private probeGeneration: ProfileGeneration | undefined
   private readonly discoveryListeners = new Set<() => void>()
+  /** Native catalogue announcements for probe outcomes that changed the routes. */
+  private catalogObserver: ((provider: string) => void) | undefined
   private readonly runtimes = new Map<string, AcpProfileRuntime>()
   private readonly terminalOutcomes = new WeakMap<AcpProfileRuntime, HostTerminalOutcomes>()
   private readonly runtimeOwners = new WeakMap<AcpProfileRuntime, object>()
@@ -518,8 +522,7 @@ export class AcpProfileAdapter extends LlmAdapter {
     private readonly subprocess: SubprocessSeamResolution,
     private readonly sessionOf: (sessionId: string) => SessionLike | undefined = () => undefined,
     ledgerStore: DispatchLedgerStore,
-    private readonly probeFactory: (config: AcpStubAgentConfig) => ProfileGeneration['probe'] = (config) =>
-      createNativeProfileProbe(profileId, subprocess, config, log),
+    private readonly probeFactory?: (config: AcpStubAgentConfig) => ProfileGeneration['probe'],
     private readonly runtimeFactory: (
       options: ConstructorParameters<typeof AcpSessionRuntime>[0],
     ) => AcpProfileRuntime = (options) => new AcpSessionRuntime(options),
@@ -832,6 +835,32 @@ export class AcpProfileAdapter extends LlmAdapter {
     }
   }
 
+  /**
+   * Publish probe outcomes that changed this route's advertised models to the
+   * native catalogue. The registry turns one announcement into the stock
+   * `llm/adapters-updated` topology event, which is the only thing native
+   * model cards (Settings → Subagent → model selection, the ModelPicker) listen
+   * to; without it a transient probe failure keeps their group hidden until a
+   * page reload.
+   */
+  setCatalogObserver(observer: ((provider: string) => void) | undefined): void {
+    this.catalogObserver = observer
+  }
+
+  /** The one probe factory: an explicit test seam, otherwise the native probe. */
+  private probeFor(config: AcpStubAgentConfig): ProfileGeneration['probe'] {
+    return (
+      this.probeFactory?.(config) ??
+      createNativeProfileProbe(this.profileId, this.subprocess, config, this.log, (provider) => {
+        try {
+          this.catalogObserver?.(provider)
+        } catch {
+          /* Announcing the catalogue is advisory; the probe answer already stands. */
+        }
+      })
+    )
+  }
+
   private async readModelCatalog(generation: ProfileGeneration, provider: string): Promise<readonly LlmModelInfo[]> {
     const before = generation.probe.probeSnapshot?.(provider)
     try {
@@ -947,7 +976,7 @@ export class AcpProfileAdapter extends LlmAdapter {
     return {
       id: profileLaunchIdentityHash(this.profileId, profile),
       config: profile,
-      probe: this.probeFactory(profile),
+      probe: this.probeFor(profile),
     }
   }
 
@@ -4643,7 +4672,7 @@ export class AcpProfileAdapter extends LlmAdapter {
     const generation: ProfileGeneration = {
       id: profileLaunchIdentityHash(this.profileId, profile),
       config: profile,
-      probe: this.probeFactory(profile),
+      probe: this.probeFor(profile),
     }
     const runtimeKey = `${sessionId}:${generation.id}`
     const runtime = this.createRuntime(sessionId, profile, cwd)

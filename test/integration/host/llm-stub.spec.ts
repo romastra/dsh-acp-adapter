@@ -576,6 +576,93 @@ describe(' 缓存 TTL（acpProbeFresh；ok 10min / error 30s）', () => {
   )
 })
 
+describe('native catalogue announcements (llm/adapters-updated)', () => {
+  function fakeClock() {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    return { advance: (ms: number) => vi.setSystemTime(Date.now() + ms) }
+  }
+
+  function makeAnnouncingAdapter(initial: Record<string, AcpStubAgentConfig>, announced: string[]) {
+    let current = initial
+    const adapter = new AcpStubAdapter({
+      agents: () => new Map(Object.entries(current)),
+      probeOptions: PROBE_OPTIONS,
+      subprocess: { ok: true, seam: subprocess },
+      onCatalogChanged: (provider) => announced.push(provider),
+    })
+    return { adapter, set: (next: Record<string, AcpStubAgentConfig>) => (current = next) }
+  }
+
+  it('announces a probe that recovers after a failure so native cards leave the stale snapshot', async () => {
+    const unavailablePath = path.join(logDir, 'announce-recovery-unavailable')
+    const { config } = mockAgent('happy', { MOCK_UNAVAILABLE_FILE: unavailablePath })
+    const announced: string[] = []
+    const { adapter } = makeAnnouncingAdapter({ [ROUTE]: config }, announced)
+    const clock = fakeClock()
+    try {
+      fs.writeFileSync(unavailablePath, 'unavailable')
+      await expectListModelsError(adapter, ROUTE)
+      expect(announced).toEqual([])
+
+      fs.rmSync(unavailablePath)
+      clock.advance(ACP_PROBE_CACHE_ERROR_TTL_MS)
+      expect(await adapter.listModels(ROUTE)).toHaveLength(3)
+      expect(announced).toEqual([ROUTE])
+
+      // A cache hit repeats nothing: the announced snapshot is already current.
+      expect(await adapter.listModels(ROUTE)).toHaveLength(3)
+      expect(announced).toEqual([ROUTE])
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 15_000)
+
+  it('announces a changed model set once and stays quiet for an unchanged one', async () => {
+    const { config } = mockAgent('happy')
+    const announced: string[] = []
+    const { adapter, set } = makeAnnouncingAdapter({ [ROUTE]: config }, announced)
+
+    expect(await adapter.listModels(ROUTE)).toHaveLength(3)
+    // The first observation is the registration's own catalogue: no announcement.
+    expect(announced).toEqual([])
+
+    const changed: AcpStubAgentConfig = {
+      ...config,
+      env: {
+        ...config.env,
+        MOCK_MODEL_OPTIONS: JSON.stringify([{ value: 'replacement-model', name: 'Replacement Model' }]),
+      },
+    }
+    set({ [ROUTE]: changed })
+    expect((await adapter.listModels(ROUTE)).map((model) => model.id)).toEqual(['replacement-model'])
+    expect(announced).toEqual([ROUTE])
+
+    expect((await adapter.listModels(ROUTE)).map((model) => model.id)).toEqual(['replacement-model'])
+    expect(announced).toEqual([ROUTE])
+  }, 15_000)
+
+  it('keeps the announced set when a refresh fails but the verified catalogue is retained', async () => {
+    const unavailablePath = path.join(logDir, 'announce-retained-unavailable')
+    const { config } = mockAgent('happy', { MOCK_UNAVAILABLE_FILE: unavailablePath })
+    const announced: string[] = []
+    const { adapter } = makeAnnouncingAdapter({ [ROUTE]: config }, announced)
+    const clock = fakeClock()
+    try {
+      expect(await adapter.listModels(ROUTE)).toHaveLength(3)
+      expect(announced).toEqual([])
+
+      // Same configuration, same advertised ids: the card's group is still valid.
+      fs.writeFileSync(unavailablePath, 'unavailable')
+      clock.advance(ACP_PROBE_CACHE_OK_TTL_MS)
+      expect(await adapter.listModels(ROUTE)).toHaveLength(3)
+      expect(adapter.probeSnapshot(ROUTE)?.result.kind).toBe('error')
+      expect(announced).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 15_000)
+})
+
 describe('probe 失败文案（AcpClientError.kind → 面向用户 message）', () => {
   it('command 不存在：message 含命令名与配置指引，缓存失败不重 probe', async () => {
     const config: AcpStubAgentConfig = {

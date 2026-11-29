@@ -815,6 +815,17 @@ export async function installInstalledProfileRegistry(
           created.push(id)
         }
         const route = acpRouteId(id)
+        // A probe that recovers on its own must reach the native catalogue:
+        // `replace` with the same routes publishes `llm/adapters-updated`,
+        // which is what Settings → Subagent and the ModelPicker re-read. It is
+        // the same announcement the explicit ACP "re-check" already sends.
+        routeAdapter.setCatalogObserver(() => {
+          try {
+            registrations.get(id)?.replace([acpRouteId(id)])
+          } catch {
+            /* A disposed registration has nothing left to announce. */
+          }
+        })
         const handle = registrations.get(id)
         if (handle === undefined) {
           registrations.set(id, ctx.llm.registerAdapter([route], routeAdapter))

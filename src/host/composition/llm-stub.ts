@@ -103,6 +103,16 @@ export interface AcpStubAdapterOptions {
   onWarn?: (message: string) => void
   /** Process teardown warnings retain the affected provider's identity. */
   onProcessWarn?: (provider: string, message: string) => void
+  /**
+   * Called after a probe — never a cache hit — changes the model ids this route
+   * advertises. Native model cards are snapshots: DSH re-reads the catalogue
+   * only when the registry publishes `llm/adapters-updated`, so an automatic
+   * recovery (a probe that failed once, then answered) must announce itself or
+   * the card keeps its stale copy — for example a missing provider group — until
+   * the page reloads. The first observation is not announced: it is the
+   * registration's own catalogue, which DSH already published.
+   */
+  onCatalogChanged?: (provider: string) => void
 }
 
 /** One cached probe outcome; failures are cached too (see {@link AcpStubAdapter.listModels}). */
@@ -338,6 +348,8 @@ export class AcpStubAdapter extends LlmAdapter {
   private readonly probeOptions: AcpProbeOptions
   private readonly cache = new Map<string, AcpProbeCacheEntry>()
   private readonly lastGoodCatalog = new Map<string, AcpVerifiedModelCatalog>()
+  /** Last model-id set each route advertised, so only real changes are announced. */
+  private readonly announced = new Map<string, string>()
   /** In-flight probes, so concurrent catalog builds share one spawn per route. */
   private readonly inflight = new Map<string, { key: string; promise: Promise<readonly LlmModelInfo[]> }>()
 
@@ -538,6 +550,7 @@ export class AcpStubAdapter extends LlmAdapter {
           ? {}
           : { modelConfigOptions: entry.result.modelConfigOptions }),
       })
+      this.announceCatalog(provider, models)
       return models
     } catch (error: unknown) {
       const failure = acpProbeFailure(error, config)
@@ -547,6 +560,10 @@ export class AcpStubAdapter extends LlmAdapter {
         result: { kind: 'error', failureKind: failure.kind, error: failure.error, probePhase: failure.phase },
       })
       const catalog = this.lastGoodCatalog.get(provider)
+      // Advertised set after this failure: the retained verified catalogue when
+      // the configuration still matches, otherwise nothing. Either way a native
+      // card that still shows models must learn that they are gone.
+      this.announceCatalog(provider, catalog?.key === key ? catalog.models : [])
       if (catalog?.key === key) {
         const warn =
           this.options.onWarn ??
@@ -574,6 +591,24 @@ export class AcpStubAdapter extends LlmAdapter {
           )
         }
       }
+    }
+  }
+
+  /**
+   * Announce an advertised catalogue that changed, once per distinct id set.
+   * Native cards and pickers cache this snapshot, so a silent recovery leaves
+   * them showing the pre-failure group until the page reloads. Announcement
+   * failures stay contained: the catalogue answer itself already succeeded.
+   */
+  private announceCatalog(provider: string, models: readonly LlmModelInfo[]): void {
+    const signature = models.map((model) => model.id).join('\n')
+    const previous = this.announced.get(provider)
+    this.announced.set(provider, signature)
+    if (previous === undefined || previous === signature) return
+    try {
+      this.options.onCatalogChanged?.(provider)
+    } catch {
+      /* A host announcement is advisory; the probe answer must not be lost. */
     }
   }
 }

@@ -4,6 +4,16 @@
 
 Find installation commands, release dates, and package checksums on [GitHub Releases](https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter/releases).
 
+## 0.2.2-rc.5.9
+
+### 中文
+
+- 改变模型目录的探测结果现在会发布原生 `llm/adapters-updated` 事件。当一次失败的探测稍后自行恢复（或同一配置下的模型集合变化）时，设置页「Subagent → 选择模型」卡片与模型选择器会立即重新读取目录，而不是保留失败时的旧快照（例如缺少提供方分组）直到刷新页面。首次探测与缓存命中不广播。
+
+### English
+
+- A probe that changes the advertised model catalogue now publishes the native `llm/adapters-updated` event. When a failed probe later recovers on its own — or the model set changes for the same configuration — the Settings "Subagent → model selection" card and the model picker re-read the catalogue instead of keeping the pre-failure snapshot (for example, a missing provider group) until the page is reloaded. The first probe and cache hits stay silent.
+
 ## 0.2.2-rc.5.8
 
 ### 中文
