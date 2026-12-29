@@ -57,6 +57,8 @@ const zh = {
   nativeForkWorkspaceAttachFailed: '子会话已创建，但工作区关联失败，已暂停此分叉。请检查工作区',
   nativeForkStorageFailed: '无法保存分叉恢复记录，已停止后续操作。请检查浏览器存储并保留已有子会话',
   nativeForkAccessDenied: '此分叉所需权限不足。请检查会话访问权限',
+  nativeForkHistoryUnsupported:
+    '无法从这里分叉。请选最新的完整回复。若之后有插话或工具操作，请等下一条完整回复后再试。',
   nativeForkUnavailable: 'ACP 分叉服务暂不可用。请检查 Host 存储，并重新启用 ACP 插件后重试',
   nativeForkInvalidSeed: '复制历史与所选分叉位置不符，已保留子会话。请检查历史并选择有效的分叉位置',
   nativeForkSourceConflict: '子会话已记录其他分叉来源，不能覆盖。请查看已有子会话的历史',
@@ -209,7 +211,7 @@ const zh = {
   nativeFileTools: '优先用 Agent 执行的本地文件工具',
   nativeFileWorkspaces: '启用原生文件工具的项目目录',
   nativeFileWorkspacesHint:
-    '每行一个绝对目录。仅为已验证能直接操作该目录的本机 Agent 勾选工具。需要 DSH 文件观察或沙箱写入时仍使用 DSH。',
+    '每行一个绝对目录。仅勾选已在该目录验证的本机 Agent 工具。沙箱写入和版本检查仍由 DSH 处理。DSH 能修改文件时，也会保留已开放的 read 供完整重读。',
   errorNativeFileWorkspace: '请输入绝对目录，每行一个。',
   openCodeProjectPermissions: 'OpenCode 项目工具授权',
   openCodeProjectPermissionsHint:
@@ -743,6 +745,10 @@ const zh = {
   'activity.output.diff': '文件差异：{path}',
   'activity.output.terminal': '终端引用，无法在此工具记录中打开：{id}',
   'activity.output.unknown': '此工具输出类型无法展示：{type}',
+  'activity.mcpApproval.rejected':
+    'MCP 工具未获授权。请求可能被拒绝，也可能是审批答复未送达。请在「{audit}」查看「{permissions}」记录，并核对 Agent 的审批设置。',
+  'activity.mcpApproval.cancelled':
+    'MCP 工具授权已取消。可能是请求被拒绝，也可能是审批流程中断。请在「{audit}」查看「{permissions}」记录。',
   'activity.output.truncated': '资源文本过长，已省略后续内容',
   'activity.status.pending': '待处理',
   'activity.status.running': '进行中',
@@ -991,6 +997,8 @@ const en: Record<AcpLocaleKey, string> = {
   nativeForkStorageFailed:
     'Could not save fork recovery information; further work stopped. Check browser storage and keep any existing child.',
   nativeForkAccessDenied: 'This fork requires session access you do not have. Check the session access permissions.',
+  nativeForkHistoryUnsupported:
+    'Can’t branch here. Use the latest complete reply. If a message or tool action followed it, try after the next reply.',
   nativeForkUnavailable:
     'The ACP fork service is unavailable. Check Host storage, then re-enable the ACP plugin and retry.',
   nativeForkInvalidSeed:
@@ -1116,7 +1124,7 @@ const en: Record<AcpLocaleKey, string> = {
   nativeFileTools: 'File tools to run through the local Agent',
   nativeFileWorkspaces: 'Project directories for native file tools',
   nativeFileWorkspacesHint:
-    'Enter one absolute directory per line. Select tools you have verified on this local Agent. DSH retains operations that require file observation or sandboxed writes.',
+    'Enter one absolute directory per line. Select tools verified on this local Agent. DSH handles sandboxed writes and version checks. If DSH can modify files, it keeps read available where permitted so the Agent can reread the full file.',
   errorNativeFileWorkspace: 'Enter one absolute directory per line.',
   openCodeProjectPermissions: 'OpenCode project tool permissions',
   openCodeProjectPermissionsHint:
@@ -1676,6 +1684,10 @@ const en: Record<AcpLocaleKey, string> = {
   'activity.output.diff': 'File difference: {path}',
   'activity.output.terminal': 'Terminal reference that cannot be opened in this tool record: {id}',
   'activity.output.unknown': 'This tool output type cannot be displayed: {type}',
+  'activity.mcpApproval.rejected':
+    'MCP approval failed. The request may have been declined or the reply may not have arrived. Check “{permissions}” in “{audit}” and the Agent’s approval settings.',
+  'activity.mcpApproval.cancelled':
+    'MCP approval was cancelled. The request may have been declined or interrupted. Check “{permissions}” in “{audit}”.',
   'activity.output.truncated': 'Resource text is too long; the remaining content is omitted.',
   'activity.status.pending': 'Pending',
   'activity.status.running': 'Running',

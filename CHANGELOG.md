@@ -4,6 +4,58 @@
 
 This log also covers release candidates. Check [GitHub Releases](https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter/releases) for published installation commands, dates and package checksums.
 
+## 0.4.0-rc.2.1
+
+### 中文
+
+- 适配 DSH 0.4.0-rc.2。升级宿主后，请安装匹配版本的适配器，保留原有配置和会话。
+- 在同一轮回复后插话再停止时，插件会检查已加载的会话。确认 Agent 无法从该位置分叉时，会说明原因并保留原会话。
+- ACP 写入不再覆盖只读文件，暂存期间检测到权限变更会停止写入。在 POSIX 系统上，替换已有文件时保留读、写和执行位，新建文件的默认权限仍为 `0600`。
+- 调整输入框、额度、审批记录和会话交接的布局，减少界面变化时的样式重算。窄屏下保留 Agent 图标和 0% 额度进度条。
+
+### English
+
+- Supports DSH 0.4.0-rc.2. Install the matching adapter after upgrading DSH and keep your existing profile and sessions.
+- If you add a message after a reply in the same turn and then stop, the adapter checks the loaded session before branching. When it can confirm the Agent cannot resume there, it explains why and keeps the original chat open.
+- ACP writes refuse read-only targets and stop if permissions change during staging. On POSIX, replacements preserve read, write and execute bits. New files still default to `0600`.
+- The composer, quota meter, review history and handoff controls use more targeted style updates. Narrow layouts keep the Agent icon and show a progress bar even at 0% remaining.
+
+## 0.4.0-rc.1.4
+
+### 中文
+
+- 在 DSH 0.4.0-rc.1 中升级插件时，即使同一配置里的其他插件仍需旧版依赖，适配器也会使用指定版本的 MCP 传输依赖。
+- 恢复或分叉会话后，使用可选编辑器时保留已获授权的 DSH 读取入口。尚未完成、被遮盖或被改写的读取结果不能用来确认可覆盖的文件版本。
+- 审批摘要和审计记录会隐藏含引号、转义和嵌套字段的凭据，同时保留后续命令和用量数字。
+- Codex 限额提示隐藏私有额度池名称并保留可确认的重试时间。Claude Agent 计费和服务过载提示不再引用无关的额度重置时间。
+- MCP 授权取消时提示检查请求是否被拒绝或流程是否中断。工具卡片保留错误信息，限制内嵌资源的展示长度，并隐藏媒体数据和敏感链接参数。
+
+### English
+
+- Upgrades on DSH 0.4.0-rc.1 use pinned MCP transport dependencies even when another plugin in the same profile needs older versions.
+- Restored and forked chats keep an authorized DSH reader when using the optional editor. Pending, masked or rewritten reads cannot establish a file version for an overwrite.
+- Approval summaries and audit records mask credentials in quoted arguments, escaped values and nested fields while keeping subsequent commands and usage counts visible.
+- Codex limit messages hide private pool names and retain verified retry times. Claude Agent billing and overload messages omit unrelated quota reset times.
+- Cancelled MCP approvals now suggest checking for a declined request or an interruption. Tool cards keep error details, bound embedded text and hide media payloads and sensitive link parameters.
+
+## 0.4.0-rc.1.3
+
+### 中文
+
+- 在 DSH 0.4.0-rc.1 中，同一配置目录装有旧版 Schemastery 时，适配器也能启动并即时应用设置变更。
+- 恢复或分叉会话后，如果 DSH 仍负责修改文件，即使优先使用 Agent 的本地读取工具，也会保留已获授权的 DSH 读取入口。修改前仍需完整重读，防止覆盖人工改动。
+- 并行会话中，优先交给 Agent 的文件操作临时回到 DSH 时，OpenCode 不会因此启用同名工具的项目免询问授权。
+- 服务返回的错误详情含敏感字段时，脱敏后仍会保留其他字段中的重试时间和处理建议。
+- DSH 工具的 MCP 授权失败或取消时，相关工具卡片会提示如何排查。保留原始错误，方便核对审批答复是否送达。
+
+### English
+
+- The adapter starts and applies settings changes in DSH 0.4.0-rc.1 even when the same profile contains an older Schemastery.
+- Restored and forked chats keep an authorized DSH reader available when DSH still handles edits, even if you prefer Agent-native reads. A full reread before editing protects changes made outside the chat.
+- When concurrent chats temporarily route an Agent-native file operation through DSH, OpenCode no longer picks up a project grant for the matching tool.
+- Redacting sensitive fields in provider errors preserves retry times and recovery advice in separate fields.
+- Failed or cancelled MCP approvals for DSH tools now show troubleshooting guidance alongside the original error. You can check whether the approval reply reached the Agent.
+
 ## 0.4.0-rc.1.2
 
 ### 中文

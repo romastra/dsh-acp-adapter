@@ -74,6 +74,7 @@ export interface ProfileGeneration {
     probeSnapshot?(provider: string): AcpProbeCacheEntry | undefined
     probeInFlight?(provider: string, key: string): boolean
     invalidateProbe?(provider: string): void
+    observeLiveCatalog?(provider: string, configOptions: readonly acp.SessionConfigOption[] | undefined): boolean
     configOptions?(provider: string): readonly acp.SessionConfigOption[] | undefined
     configOptionsForModel?(provider: string, model: string): readonly acp.SessionConfigOption[] | undefined
   }
@@ -160,6 +161,27 @@ export class ProfileModelCatalog {
     return () => {
       this.discoveryListeners.delete(listener)
     }
+  }
+
+  /**
+   * Adopt the workspace-scoped model catalog a live session really advertised.
+   * Keeps ModelPicker, Settings and `llm.listModels()` aligned with the models a
+   * session can use instead of the disposable temp-directory probe result.
+   * `config` optionally identifies the launch generation that produced the
+   * observation; a stale runtime from another profile configuration is ignored.
+   */
+  observeLiveCatalog(
+    provider: string,
+    configOptions: readonly acp.SessionConfigOption[] | undefined,
+    config?: AcpStubAgentConfig,
+  ): boolean {
+    const generation = this.currentProbeGeneration()
+    if (generation === undefined) return false
+    if (config !== undefined && generation.id !== this.launchIdentity(config)) return false
+    if (generation.probe.observeLiveCatalog?.(provider, configOptions) !== true) return false
+    for (const listener of this.discoveryListeners) listener()
+    this.onModelsChanged(provider)
+    return true
   }
 
   private async readModelCatalog(generation: ProfileGeneration, provider: string): Promise<readonly LlmModelInfo[]> {
