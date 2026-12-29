@@ -464,10 +464,7 @@ export class AcpStubAdapter extends LlmAdapter {
    * explicit model selector is ignored so the probe's catalog stays unchanged.
    * @returns whether the observed catalog replaced the picker catalog.
    */
-  observeLiveCatalog(
-    provider: string,
-    configOptions: readonly acp.SessionConfigOption[] | undefined,
-  ): boolean {
+  observeLiveCatalog(provider: string, configOptions: readonly acp.SessionConfigOption[] | undefined): boolean {
     const config = this.options.agents().get(provider)
     if (config === undefined || configOptions === undefined) return false
     const key = acpProbeConfigKey(config)

@@ -74,10 +74,7 @@ export interface ProfileGeneration {
     probeSnapshot?(provider: string): AcpProbeCacheEntry | undefined
     probeInFlight?(provider: string, key: string): boolean
     invalidateProbe?(provider: string): void
-    observeLiveCatalog?(
-      provider: string,
-      configOptions: readonly acp.SessionConfigOption[] | undefined,
-    ): boolean
+    observeLiveCatalog?(provider: string, configOptions: readonly acp.SessionConfigOption[] | undefined): boolean
     configOptions?(provider: string): readonly acp.SessionConfigOption[] | undefined
     configOptionsForModel?(provider: string, model: string): readonly acp.SessionConfigOption[] | undefined
   }

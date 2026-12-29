@@ -33,10 +33,7 @@ const config = { name: 'OpenCode', command: 'opencode', args: ['acp'], env: {} }
 const subprocess = { ok: true as const, seam: undefined as never }
 
 const fallbackOptions: readonly acp.SessionConfigOption[] = [
-  selectOption('model', 'opencode/muse-ember-1.1-free', [
-    'opencode/muse-ember-1.1-free',
-    'opencode/claude-opus-5-6',
-  ]),
+  selectOption('model', 'opencode/muse-ember-1.1-free', ['opencode/muse-ember-1.1-free', 'opencode/claude-opus-5-6']),
 ]
 const goOptions: readonly acp.SessionConfigOption[] = [
   selectOption('model', 'opencode-go/deepseek-v4.1-flash', [
@@ -111,9 +108,9 @@ describe('live workspace catalog observation', () => {
     expect(stub.observeLiveCatalog('acp-opencode', [])).toBe(false)
     expect(stub.observeLiveCatalog('acp-opencode', undefined)).toBe(false)
     expect(stub.observeLiveCatalog('acp-opencode', [selectOption('mode', 'build', ['plan', 'build'])])).toBe(false)
-    expect(
-      stub.observeLiveCatalog('acp-opencode', [selectOption('model', 'opencode/muse-ember-1.1-free', [])]),
-    ).toBe(false)
+    expect(stub.observeLiveCatalog('acp-opencode', [selectOption('model', 'opencode/muse-ember-1.1-free', [])])).toBe(
+      false,
+    )
     expect((await stub.listModels('acp-opencode')).map((model) => model.id)).toEqual([
       'opencode/muse-ember-1.1-free',
       'opencode/claude-opus-5-6',
@@ -227,9 +224,7 @@ describe('live workspace catalog observation', () => {
       ])
       stub.preferModel('acp-opencode', 'opencode-go/deepseek-v4.1-flash')
       expect(stub.observeLiveCatalog('acp-opencode', goOptions)).toBe(true)
-      await expect(
-        stub.waitForModel('acp-opencode', 'opencode-go/deepseek-v4.1-flash', true),
-      ).resolves.toBeUndefined()
+      await expect(stub.waitForModel('acp-opencode', 'opencode-go/deepseek-v4.1-flash', true)).resolves.toBeUndefined()
       expect((await stub.listModels('acp-opencode')).map((model) => model.id)).toEqual([
         'opencode-go/deepseek-v4.1-flash',
         'opencode-go/muse-ember-1.1',
