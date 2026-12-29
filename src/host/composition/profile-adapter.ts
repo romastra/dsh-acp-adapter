@@ -1508,6 +1508,9 @@ export class AcpProfileAdapter extends LlmAdapter {
         await this.recovery.restoreBinding(sessionId, runtime, binding, signal, { requireFreshConfig: true })
         await assertRuntime()
         if (runtime.acpSessionId !== binding.agentSessionId) throw unavailable()
+        // A restored workspace session may expose a different provider catalog
+        // (for example OpenCode Go) than the disposable picker probe.
+        this.observeLiveCatalog(`acp-${this.profileId}`, runtime.configOptions, profile)
         if (
           requireKnownAgent &&
           (!sameSwitchableAgent(binding.agent.name, runtime.agentInfo?.name, profile) ||
@@ -1621,6 +1624,7 @@ export class AcpProfileAdapter extends LlmAdapter {
         code: 'ACP_SESSION_OPTIONS_READ_ONLY',
       })
     if (method === 'loaded') await plans.commit(this.log)
+    this.observeLiveCatalog(`acp-${this.profileId}`, runtime.configOptions, profile)
   }
 
   private runtimeForSession(sessionId: string): AcpProfileRuntime | undefined {
@@ -1691,6 +1695,9 @@ export class AcpProfileAdapter extends LlmAdapter {
       return
     }
     if (!strict) this.controlsChanged?.(sessionId)
+    // Session control writes (model/provider changes) update configOptions
+    // without a separate notification; keep the observed catalog in sync.
+    this.observeLiveCatalog(`acp-${this.profileId}`, runtime.configOptions, this.readConfig())
     if (this.sidecar === undefined) {
       if (strict) throw new Error('ACP sidecar is unavailable for terminal snapshot persistence')
       return
@@ -2393,6 +2400,9 @@ export class AcpProfileAdapter extends LlmAdapter {
             } else if (runtime.acpSessionId !== binding.agentSessionId) {
               await self.recovery.restoreBinding(sessionKey, runtime, binding, options.signal)
             }
+            // A restored workspace session may expose a different provider catalog
+            // (for example OpenCode Go) than the disposable picker probe.
+            self.observeLiveCatalog(options.provider, runtime.configOptions, profile)
             const destination = binding
             self.runtimeBindings.set(runtime, destination)
             bindingForModeRestore = destination
@@ -2452,6 +2462,7 @@ export class AcpProfileAdapter extends LlmAdapter {
               reconnectLifetime?.signal.throwIfAborted()
               if (interruptedDispatchKey !== undefined && runtime.acpSessionId !== binding.agentSessionId)
                 throw new Error('The Agent did not restore the original session ID')
+              self.observeLiveCatalog(options.provider, runtime.configOptions, profile)
             } catch (error: unknown) {
               const cancelledRefreshPending = runtime.cancelledSessionRefreshPending === true
               if (
@@ -2745,6 +2756,9 @@ export class AcpProfileAdapter extends LlmAdapter {
               await self.releaseRuntime(runtimeKey, runtime)
               throw error
             }
+            // session/new already carries the real workspace catalog when the
+            // Agent is ready; publish it to ModelPicker/listModels immediately.
+            self.observeLiveCatalog(options.provider, runtime.configOptions, profile)
           }
           if (self.sidecar !== undefined) {
             const agent = runtime.agentInfo
@@ -4774,6 +4788,7 @@ export class AcpProfileAdapter extends LlmAdapter {
         assertCurrent()
         if (runtime.acpSessionId !== binding.agentSessionId)
           throw launchRestoreUnavailable('The Agent did not restore the original session ID.')
+        this.observeLiveCatalog(binding.provider, runtime.configOptions, profile)
         const model = acpModelConfigOption(runtime.configOptions)
         const replacement = await store.commitVerifiedLaunch(
           sessionId as never,
@@ -4921,6 +4936,7 @@ export class AcpProfileAdapter extends LlmAdapter {
       if (this.runtimes.get(runtimeKey) !== runtime) throw new Error('ACP session was disposed during recovery')
       if (runtime.acpSessionId !== binding.agentSessionId)
         throw new Error('The Agent did not restore the original session ID')
+      this.observeLiveCatalog(binding.provider, runtime.configOptions, profile)
       verifiedOriginal = true
       await this.sidecar.commitOriginalReconnect(sessionId as never, binding, priorRecovery, pendingKey, method)
       assertCurrent()
@@ -5204,6 +5220,24 @@ export class AcpProfileAdapter extends LlmAdapter {
     }
   }
 
+  /**
+   * Publish a live session's workspace-scoped catalog to the Host picker.
+   * `llm/models-updated` makes the DSH client model directory reload the
+   * catalog, so a selected provider/model missing from the temp-directory
+   * probe stops rendering as "Select model".
+   */
+  private observeLiveCatalog(
+    provider: string,
+    configOptions: readonly acp.SessionConfigOption[] | undefined,
+    profile: AcpStubAgentConfig | undefined,
+  ): void {
+    try {
+      this.models.observeLiveCatalog(provider, configOptions, profile)
+    } catch {
+      /* catalog observation is advisory and must never break a live session */
+    }
+  }
+
   /** Build one immutable native launch/capability surface for every lifecycle path. */
   private createRuntime(sessionId: string, profile: AcpStubAgentConfig, cwd: string): AcpProfileRuntime {
     const outcomes = new HostTerminalOutcomes(sessionId, this.profileId)
@@ -5229,6 +5263,12 @@ export class AcpProfileAdapter extends LlmAdapter {
         )
           return
         const kind = notification.update.sessionUpdate
+        if (kind === 'config_option_update') {
+          // OpenCode pushes the workspace-scoped catalog after session/new with
+          // a fallback catalog (or after the provider mode changed). Adopt it
+          // so the UI can resolve the selected provider/model to its real name.
+          this.observeLiveCatalog(`acp-${this.profileId}`, notification.update.configOptions, profile)
+        }
         if (kind === 'config_option_update' || kind === 'current_mode_update' || kind === 'usage_update')
           void this.persistRuntimeSnapshot(sessionId, runtime)
         recordCodeBuddyReview?.(runtime.agentInfo?.name, notification)
