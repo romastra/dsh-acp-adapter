@@ -80,6 +80,7 @@ export function followAcpQuestionLimitations(
   const worktreeUnsupported = ' (ACP_WORKTREE_FORK_REQUIRED)'
   const suffixes = [
     ' (ACP_DELEGATED_QUESTION_UNAVAILABLE)',
+    ' (ACP_DELEGATED_QUESTION_PARENT_UNAVAILABLE)',
     ' (ACP_PERMISSION_POLICY_UNAVAILABLE)',
     auditFailure,
     worktreeUnsupported,
